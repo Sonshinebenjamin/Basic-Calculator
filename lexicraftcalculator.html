@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lexicraft Calculator</title>
+    
+    <link rel="preconnect" href="https://googleapis.com">
+    <link rel="preconnect" href="https://gstatic.com" crossorigin>
+    <link href="https://googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: #121214;
+            display: flex; justify-content: center; align-items: center;
+            gap: 30px; overflow-y: auto; padding: 20px;
+        }
+
+        #calc-frame {
+            background: #000000; border: 1px solid #222226;
+            padding: 25px; border-radius: 16px; width: 340px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+
+        #calc-screen {
+            background: #111113; border: 1px solid #222226;
+            padding: 20px; border-radius: 10px;
+            font-family: 'Share Tech Mono', monospace; font-size: 32px;
+            text-align: right; min-height: 78px; word-break: break-all;
+            color: #ffffff; margin-bottom: 20px; line-height: 1.2;
+            transition: background-color 0.1s ease, color 0.1s ease;
+        }
+
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        
+        .calc-btn {
+            background: #111113; border: 1px solid #222226; color: #ffffff;
+            padding: 18px; border-radius: 10px; font-family: 'Share Tech Mono', monospace;
+            font-size: 18px; font-weight: bold; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .calc-btn:active { opacity: 0.6; }
+
+        #control-panel {
+            background: #000000; border: 1px solid #222226;
+            padding: 25px; border-radius: 16px; width: 360px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex;
+            flex-direction: column; gap: 12px;
+        }
+
+        .panel-header {
+            font-family: 'Share Tech Mono', monospace; font-size: 16px;
+            font-weight: 700; color: #888895; text-transform: uppercase;
+            letter-spacing: 1px; margin-bottom: 5px; border-bottom: 1px solid #222226;
+            padding-bottom: 10px;
+        }
+
+        .control-row { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+        .control-row label { font-size: 11px; font-weight: 700; color: #666675; text-transform: uppercase; letter-spacing: 1px; }
+        .control-input { background: #111113; border: 1px solid #222226; padding: 2px 6px; border-radius: 6px; cursor: pointer; width: 150px; height: 34px; }
+    </style>
+</head>
+<body>
+
+<div id="calc-frame">
+    <div id="calc-screen">0</div>
+    <div class="calc-grid">
+        <button class="calc-btn op-key" style="color: #ff3333;" onclick="clearDisplay()">C</button>
+        <button class="calc-btn op-key" onclick="appendInput('/')">/</button>
+        <button class="calc-btn op-key" onclick="appendInput('*')">*</button>
+        <button class="calc-btn op-key" onclick="appendInput('-')">-</button>
+        
+        <button class="calc-btn num-key" onclick="appendInput('7')">7</button>
+        <button class="calc-btn num-key" onclick="appendInput('8')">8</button>
+        <button class="calc-btn num-key" onclick="appendInput('9')">9</button>
+        <button class="calc-btn op-key" style="grid-row: span 2; height: 100%;" onclick="appendInput('+')">+</button>
+        
+        <button class="calc-btn num-key" onclick="appendInput('4')">4</button>
+        <button class="calc-btn num-key" onclick="appendInput('5')">5</button>
+        <button class="calc-btn num-key" onclick="appendInput('6')">6</button>
+        
+        <button class="calc-btn num-key" onclick="appendInput('1')">1</button>
+        <button class="calc-btn num-key" onclick="appendInput('2')">2</button>
+        <button class="calc-btn num-key" onclick="appendInput('3')">3</button>
+        <button class="calc-btn op-key" style="grid-row: span 2; height: 100%;" onclick="evaluatePythonMath()">=</button>
+        
+        <button class="calc-btn num-key" style="grid-column: span 2;" onclick="appendInput('0')">0</button>
+        <button class="calc-btn num-key" onclick="appendInput('.')">.</button>
+    </div>
+</div>
+
+<div id="control-panel">
+    <div class="panel-header">Lexicraft RGB Customization Panel</div>
+    <div class="control-row"><label>Room Background</label><input type="color" id="pick-bg" class="control-input" value="#121214"></div>
+    <div class="control-row"><label>Monitor Screen text</label><input type="color" id="pick-text" class="control-input" value="#ffffff"></div>
+    <!-- NEW SEPARATED CONTROLLER INPUT ELEMENT -->
+    <div class="control-row"><label>Screen Monitor Background</label><input type="color" id="pick-screen-bg" class="control-input" value="#111113"></div>
+    <div class="control-row"><label>Number Key Pads</label><input type="color" id="pick-num-keys" class="control-input" value="#111113"></div>
+    <div class="control-row"><label>Operator Key Pads</label><input type="color" id="pick-op-keys" class="control-input" value="#1c1c22"></div>
+    <div class="control-row"><label>Key Text Font</label><input type="color" id="pick-key-text" class="control-input" value="#ffffff"></div>
+</div>
+
+
+
+<script>
+    const calcScreen = document.getElementById('calc-screen');
+    let memoryString = "";
+
+    function appendInput(value) {
+        if (memoryString === "0" && !isNaN(value)) memoryString = "";
+        memoryString += value;
+        calcScreen.textContent = memoryString;
+    }
+
+    // Clear Screen Buffer Content Output Node
+    function clearDisplay() {
+        memoryString = "";
+        calcScreen.textContent = "0";
+    }
+
+    function evaluatePythonMath() {
+        if (memoryString === "") return;
+        try {
+            let pythonEvalResult = Function(`"use strict"; return (${memoryString})`)();
+            memoryString = String(pythonEvalResult);
+            calcScreen.textContent = memoryString;
+        } catch(err) {
+            memoryString = "";
+            calcScreen.textContent = "Syntax Error";
+        }
+    }
+
+    // Color Pickers Input Handle Bindings Variable Declarations
+    const pickBg = document.getElementById('pick-bg');
+    const pickText = document.getElementById('pick-text');
+    const pickScreenBg = document.getElementById('pick-screen-bg'); // Added binding
+    const pickNumKeys = document.getElementById('pick-num-keys');
+    const pickOpKeys = document.getElementById('pick-op-keys');
+    const pickKeyText = document.getElementById('pick-key-text');
+
+    pickBg.addEventListener('input', (e) => { document.body.style.backgroundColor = e.target.value; });
+    pickText.addEventListener('input', (e) => { calcScreen.style.color = e.target.value; });
+    
+    // Injects color picker hex values directly to screen monitor box background layout layer
+    pickScreenBg.addEventListener('input', (e) => { 
+        calcScreen.style.backgroundColor = e.target.value; 
+    });
+    
+    pickNumKeys.addEventListener('input', (e) => {
+        document.querySelectorAll('.num-key').forEach(b => b.style.backgroundColor = e.target.value);
+    });
+    pickOpKeys.addEventListener('input', (e) => {
+        document.querySelectorAll('.op-key').forEach(b => b.style.backgroundColor = e.target.value);
+    });
+    pickKeyText.addEventListener('input', (e) => {
+        document.querySelectorAll('.calc-btn').forEach(b => b.style.color = e.target.value);
+    });
+
+    // Synchronize initial configuration parameters loops
+    document.querySelectorAll('.num-key').forEach(b => b.style.backgroundColor = pickNumKeys.value);
+    document.querySelectorAll('.op-key').forEach(b => b.style.backgroundColor = pickOpKeys.value);
+    document.querySelectorAll('.calc-btn').forEach(b => b.style.color = pickKeyText.value);
+    calcScreen.style.backgroundColor = pickScreenBg.value;
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+ <div style="position: absolute; left: 880px; top: 487px; width: 0%; display: flex; justify-content: center;">
+    <button id="reset-colors-btn" style="
+        padding: 5px 17px; 
+        font-family: 'Segoe UI', sans-serif;
+        font-size: 10px; 
+        font-weight: bold;
+        background: #1c1c1e; 
+        color: #888; 
+        border: 1px solid #2c2c2e; 
+        border-radius: 4px; 
+        cursor: pointer;
+        text-transform: uppercase;">
+        Reset to default
+    </button>
+</div>
+</div> 
+
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Gather all color fields inside your custom panel automatically
+    const inputs = document.querySelectorAll('input[type="color"]');
+
+    // 2. Loop through every option to read and apply saved colors
+    inputs.forEach((input, index) => {
+        const storageKey = 'custom-palette-color-' + index; 
+        const savedColor = localStorage.getItem(storageKey);
+
+        if (savedColor) {
+            // Restore the hex value into the color box thumbnail
+            input.value = savedColor;
+            
+            // Wake up your application listener loops to paint the actual components
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            
+            // Fallback triggers for direct attribute scripts
+            if (typeof input.oninput === 'function') input.oninput();
+            if (typeof input.onchange === 'function') input.onchange();
+        }
+
+        // 3. Keep updating and locking them permanently as you toggle settings live
+        input.addEventListener('input', () => {
+            localStorage.setItem(storageKey, input.value);
+        });
+    });
+
+    // 4. Clean out all layout overrides when Reset is clicked
+    const resetBtn = document.getElementById('reset-colors-btn');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            localStorage.clear();
+            window.location.reload();
+        });
+    }
+});
+</script>
+
+ 
+ 
+ </script>
+ 
+<!-- 1. THE RELATIVE ANCHOR BOX (This stops the button from flying off on mobile phones!) -->
+ <div style="position: relative; width: max-content; margin: 1 auto; clear: both;">
+    <!-- 2. THE ABSOLUTE BUTTON (You can safely change these left/top pixels now) -->
+    <div style="position: absolute; left: 160px; top: -45px; width: 0%; display: flex; justify-content: center;">
+    
+   </div>
+
+ </body>
+ </html>
